@@ -3,77 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1510">
+<meta name="theme-color" content="#101810">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>Rox Remote | PC power control</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Rox Remote | Power Command Center</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 </head>
 <body>
 <div class="shell">
-  <header class="topbar">
-    <div class="brand"><span class="mark" aria-hidden="true"><span class="power-symbol"></span></span><div><strong>ROX <span>REMOTE</span></strong><small>PC power control</small></div></div>
-    <button id="settings-open" class="button secondary compact" type="button">Settings</button>
-  </header>
-  <main>
-    <section class="intro">
-      <div><h1>PC power.<br><em>From anywhere.</em></h1><p>Wake and gracefully shut down your authorized office computers.</p></div>
-      <div class="architecture"><span class="node">Phone / web</span><span class="connector"></span><span class="node">GitHub</span><span class="connector"></span><span class="node office">Office bridge</span></div>
+<header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true"><span class="power-icon"></span></span><div><strong>ROX <span>REMOTE</span></strong><small>Power Command Center</small></div></div>
+  <div class="header-actions"><span id="session-pill" class="pill neutral"><i></i> Locked</span><button id="settings-open" class="button quiet" type="button" aria-label="Settings">Settings</button><button id="lock-button" class="button quiet" type="button" hidden>Lock</button></div>
+</header>
+<main>
+  <section id="login-panel" class="login-layout">
+    <div class="welcome"><div class="eyebrow">REMOTE PC CONTROL</div><h1>Power at your<br><em>fingertips.</em></h1><p>Connect once to your private command repository. Turn your office PC on or off and check its connection from anywhere.</p><div class="security-note"><span class="lock-icon"></span><span>No token is embedded in this website.<br>Commands and status remain in your private repository.</span></div></div>
+    <section class="panel login-card">
+      <h2 id="login-heading">Connect Rox Remote</h2><p id="login-description">Use a fine-grained token scoped only to your private command repository.</p>
+      <form id="connect-form">
+        <label for="repo">Private GitHub repository</label><input id="repo" placeholder="username/rox-remote-commands" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <label for="token">GitHub access token</label><input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" required>
+        <label class="check-row"><input type="checkbox" id="remember" checked><span>Remember encrypted token on this device</span></label>
+        <div id="passphrase-section"><label for="passphrase">Create unlock passphrase</label><input id="passphrase" type="password" placeholder="At least 10 characters" autocomplete="new-password"><p class="help">Unlock the app with this passphrase next time. The token is encrypted before it is saved.</p></div>
+        <p id="connect-error" class="form-error" role="alert"></p><button id="connect-submit" class="button primary wide" type="submit">Connect securely</button>
+      </form>
+      <form id="unlock-form" hidden>
+        <div class="saved-repo" id="saved-repo"></div>
+        <label for="unlock-passphrase">Unlock passphrase</label><input id="unlock-passphrase" type="password" autocomplete="current-password" required>
+        <p id="unlock-error" class="form-error" role="alert"></p>
+        <button id="unlock-submit" class="button primary wide" type="submit">Unlock Rox Remote</button>
+        <button id="forget-button" class="button quiet wide" type="button">Forget saved token / change account</button>
+      </form>
     </section>
-    <section id="setup-callout" class="callout">
-      <div><strong>Connect your command inbox</strong><p>Enter your private GitHub repository and the same device ID used on your Windows bridge.</p></div>
-      <button class="button primary" id="setup-button" type="button">Configure</button>
+  </section>
+  <section id="dashboard" hidden>
+    <div class="dashboard-title"><div><h1>Power control</h1><p>Manage your office computers directly.</p></div><button id="refresh" class="button secondary" type="button"><span class="refresh-icon" aria-hidden="true">↻</span> Refresh</button></div>
+    <section class="overview">
+      <div class="panel bridge-overview"><div class="section-label">Wake bridge</div><div class="overview-main"><span id="bridge-status" class="pill neutral"><i></i> Unknown</span></div><p id="bridge-detail">Waiting for its status heartbeat.</p></div>
+      <div class="panel stat"><div class="section-label">Online computers</div><div id="online-count" class="large-value">—</div><p id="device-summary">Waiting for status</p></div>
+      <div class="panel stat"><div class="section-label">Last sync</div><div id="last-sync" class="large-value time-value">—</div><p id="sync-detail">Not yet connected</p></div>
     </section>
+    <div id="sync-error" class="notice error-notice" role="alert" hidden></div>
+    <div id="status-notice" class="notice" hidden></div>
     <section class="devices-section">
-      <div class="section-header"><div><h2>Your computers</h2><p id="device-count"></p></div><button id="add-device" class="button secondary compact" type="button">+ Add PC</button></div>
+      <div class="section-header"><h2>Your computers</h2><button id="add-device" class="button secondary" type="button">+ Add PC</button></div>
       <div id="device-list" class="devices"></div>
     </section>
-    <section class="bridge-panel">
-      <div><div class="bridge-heading"><span class="status-dot"></span><h2>Bridge &amp; activity</h2></div><p id="repo-display">No command inbox configured.</p><p>Results are reported in private GitHub issues. Request acknowledgments do not verify the final power state.</p></div>
-      <div class="bridge-actions"><a id="ping-link" class="button secondary" href="#" aria-disabled="true" target="_blank" rel="noopener noreferrer">Test bridge</a><a id="activity-link" class="button secondary" href="#" aria-disabled="true" target="_blank" rel="noopener noreferrer">View activity ↗</a></div>
+    <section class="panel activity">
+      <div class="section-header"><div><h2>Recent activity</h2><p>Commands are delivered privately in the background.</p></div><button id="activity-link" class="button quiet" type="button">Refresh</button></div>
+      <div id="activity-list" class="activity-list"></div>
     </section>
-    <p class="notice">Confirm each request on GitHub by selecting <strong>Create issue</strong>. The bridge and paired shutdown agents check roughly every 15 seconds.</p>
-  </main>
-  <footer><span>Rox Remote · v1.1</span><span>No credentials stored on this website</span></footer>
+    <p class="footnote">Online means the target agent responded or the bridge verified the PC on your LAN. Offline/unreachable does not prove the PC is physically powered off. Save your work before shutting down.</p>
+  </section>
+</main>
+<footer><span>Rox Remote · v2.0</span><span>Private repository · Direct control</span></footer>
 </div>
 <dialog id="settings-dialog">
-  <form id="settings-form">
-    <div class="dialog-header"><div><h2>Settings</h2><p>Saved only in this browser.</p></div><button type="button" id="settings-close" class="close-button" aria-label="Close settings">×</button></div>
-    <label for="repo">Private command repository</label><input id="repo" name="repo" placeholder="yourname/rox-remote-commands" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="140" required>
-    <p class="help">Create this repository as private, with Issues enabled. Do not enter an access token.</p>
-    <p id="settings-error" class="error" role="alert"></p>
-    <div class="dialog-actions"><button type="button" class="button secondary" id="reset-settings">Clear settings</button><button type="submit" class="button primary">Save settings</button></div>
-  </form>
+  <div class="dialog-heading"><h2>Settings</h2><button class="close-button" id="settings-close" type="button" aria-label="Close">×</button></div>
+  <label>Command repository</label><p id="settings-repo" class="saved-repo"></p>
+  <p class="help">Status refreshes automatically while the dashboard is open. Token data is never uploaded to the public site.</p>
+  <button id="settings-lock" class="button secondary wide" type="button">Lock / change account</button>
+  <button id="settings-forget" class="button danger wide" type="button">Forget locally saved token</button>
 </dialog>
 <dialog id="device-dialog">
   <form id="device-form">
-    <div class="dialog-header"><div><h2 id="device-dialog-title">Add computer</h2><p>Match its ID to the Windows bridge.</p></div><button type="button" id="device-close" class="close-button" aria-label="Close computer editor">×</button></div>
-    <label for="device-name">Display name</label><input id="device-name" maxlength="60" placeholder="My Office PC" required>
-    <label for="device-id">Device ID</label><input id="device-id" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="office-pc" required>
-    <p class="help">Letters a–z, digits and hyphens only. MAC addresses stay on the bridge.</p>
+    <div class="dialog-heading"><h2 id="device-dialog-title">Add computer</h2><button class="close-button" id="device-close" type="button" aria-label="Close">×</button></div>
+    <label for="device-name">Display name</label><input id="device-name" maxlength="60" required>
+    <label for="device-id">Device ID</label><input id="device-id" maxlength="40" placeholder="office-pc" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <p class="help">Use exactly the ID configured in the always-on bridge.</p>
     <label for="device-pair">Shutdown pairing code (optional)</label><input id="device-pair" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="16-character code">
-    <p class="help">Run Configure Shutdown Agent.cmd on the target PC and enter its code here. Leave blank for wake-only control. Never enter a GitHub token.</p>
-    <p id="device-error" class="error" role="alert"></p>
-    <div class="dialog-actions"><button type="button" id="delete-device" class="button danger" hidden>Remove</button><button type="submit" class="button primary">Save computer</button></div>
+    <p class="help">Provided by the shutdown agent on your target PC. Do not enter a GitHub token.</p>
+    <p id="device-error" class="form-error" role="alert"></p>
+    <div class="dialog-buttons"><button id="delete-device" class="button danger" type="button" hidden>Remove</button><button class="button primary" type="submit">Save computer</button></div>
   </form>
 </dialog>
-<dialog id="shutdown-dialog" aria-labelledby="shutdown-heading">
-  <div class="dialog-header"><div><h2 id="shutdown-heading">Confirm shutdown</h2><p id="shutdown-target"></p></div><button type="button" id="shutdown-close" class="close-button" aria-label="Cancel shutdown">×</button></div>
-  <div class="shutdown-warning"><strong>Make sure all work is saved.</strong><p>Windows will be asked to shut down gracefully. Open applications may block shutdown. Your always-on wake bridge must remain running.</p></div>
-  <p class="help">This only opens a private GitHub request. You still need to select Create issue to send it.</p>
-  <div class="dialog-actions"><button type="button" id="shutdown-cancel" class="button secondary">Cancel</button><a id="shutdown-continue" class="button danger" target="_blank" rel="noopener noreferrer">Continue to GitHub</a></div>
+<dialog id="shutdown-dialog">
+  <div class="dialog-heading"><h2>Shut down PC?</h2><button id="shutdown-close" class="close-button" type="button" aria-label="Cancel">×</button></div>
+  <p id="shutdown-target" class="saved-repo"></p><p id="shutdown-bridge-warning" class="notice warning" hidden>The wake bridge is not currently reporting. You may not be able to turn this computer back on remotely.</p>
+  <div class="notice warning"><strong>Make sure your work is saved.</strong><p>Windows will be asked to shut down normally. Running apps or system policy may prevent it. The wake bridge remains running.</p></div>
+  <div class="dialog-buttons"><button id="shutdown-cancel" class="button secondary" type="button">Cancel</button><button id="shutdown-confirm" class="button danger" type="button">Shut down</button></div>
 </dialog>
 <template id="device-template">
-  <article class="device-card">
-    <div class="device-top"><div class="monitor-icon" aria-hidden="true"><span></span></div><button class="edit button secondary compact" type="button">Edit</button></div>
-    <div><h3 class="device-name"></h3><p class="device-id"></p></div>
-    <div class="device-status"><span class="status-dot"></span>Power state unknown</div>
-    <a class="wake button primary" href="#" aria-disabled="true" target="_blank" rel="noopener noreferrer"><span class="power-symbol" aria-hidden="true"></span> Turn on PC <span class="arrow" aria-hidden="true">↗</span></a>
-    <button class="shutdown button danger" type="button" disabled><span class="power-symbol" aria-hidden="true"></span> Shut down PC</button>
-    <div class="shutdown-detail"><span class="shutdown-state"></span><a class="test-shutdown" target="_blank" rel="noopener noreferrer">Test agent ↗</a></div>
+  <article class="panel device-card">
+    <div class="device-top"><span class="monitor-icon" aria-hidden="true"><span></span></span><button class="edit button quiet" type="button">Edit</button></div>
+    <div class="device-name"><h3></h3><p class="device-id"></p></div>
+    <div class="device-status"><span class="power-status pill neutral"><i></i> Unknown</span><p class="device-evidence"></p></div>
+    <div class="device-actions"><button class="wake button primary" type="button"><span class="power-icon" aria-hidden="true"></span> Turn on</button><button class="shutdown button danger" type="button"><span class="power-icon" aria-hidden="true"></span> Shut down</button></div>
+    <p class="device-help"></p>
   </article>
 </template>
-<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
